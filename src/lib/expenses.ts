@@ -398,3 +398,43 @@ export async function deleteExpense(client: SupabaseClient, expenseId: string) {
   const { error } = await client.rpc('delete_expense', { p_expense_id: expenseId })
   if (error) throw error
 }
+
+export type HistoryEntry = {
+  kind: 'expense' | 'refund'
+  source_id: string
+  recorded_at: string
+  recorded_by: string
+  snapshot: Pick<ExpenseRecord, 'description' | 'paid_by' | 'amount_cents'> & {
+    received_by?: string
+    settlement_date?: string
+    expense_date?: string
+  }
+}
+
+export async function listHistory(client: SupabaseClient, groupId: string) {
+  const { data, error } = await client.from('group_history')
+    .select('kind,source_id,recorded_at,recorded_by,snapshot')
+    .eq('group_id', groupId).order('recorded_at', { ascending: false })
+  if (error) {
+    if (['42P01', 'PGRST205'].includes(error.code)) return null
+    throw error
+  }
+  return data as HistoryEntry[]
+}
+
+export function previewHistory(expenses: ExpenseRecord[], settlements: SettlementRecord[],
+  members: string[], expense: ExpenseRecord | null, ids: string[]) {
+  const selected = new Set(ids)
+  const refunds = settlements.filter(s => selected.has(s.id) && s.status === 'paid')
+  if (refunds.length !== ids.length) throw new Error('Seleção inválida.')
+  const remaining = settlements.filter(s => !selected.has(s.id))
+  const active = expenses.filter(e => e.id !== expense?.id)
+  return { refunds, balances: calculateBalances(active, members, undefined, remaining) }
+}
+
+export async function recordHistory(client: SupabaseClient, groupId: string, expense: ExpenseRecord | null, ids: string[]) {
+  const { error } = await client.rpc('record_group_refunds', {
+    p_group_id: groupId, p_ids: ids, p_expense_id: expense?.id ?? null, p_updated_at: expense?.updated_at ?? null,
+  })
+  if (error) throw error
+}

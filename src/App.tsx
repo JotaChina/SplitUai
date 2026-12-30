@@ -1,3 +1,5 @@
+import { HistoryList, HistoryReview } from './components/GroupHistory'
+import { listHistory, recordHistory, type HistoryEntry } from './lib/expenses'
 import { categoryLabels } from './lib/expenseCategories'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -37,7 +39,6 @@ import {
   createRecurringExpense,
   calculateBalances,
   generateMonthlySchedule,
-  deleteExpense,
   formatBrlCents,
   allocatePercentage,
   listGroupExpenses,
@@ -521,6 +522,8 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
   const [friendsToInvite, setFriendsToInvite] = useState<FriendshipView[]>([])
   const [selectedFriendToInvite, setSelectedFriendToInvite] = useState('')
   const [groupExpenses, setGroupExpenses] = useState<ExpenseRecord[]>([])
+  const [history, setHistory] = useState<HistoryEntry[] | null>(null)
+  const [review, setReview] = useState<ExpenseRecord | null | undefined>(undefined)
   const [groupSettlements, setGroupSettlements] = useState<SettlementRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -618,7 +621,8 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
           getGroupMembers(client, groupId),
           listGroupInvitations(client, groupId),
         ])
-        const [expenseData, settlementData] = await Promise.all([
+        const [historyData, expenseData, settlementData] = await Promise.all([
+          listHistory(client, groupId),
           listGroupExpenses(client, groupId),
           listGroupSettlements(client, groupId),
         ])
@@ -633,6 +637,7 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
         setMembers(memberData)
         setInvitations(inviteData)
         setFriendsToInvite(friendData.filter((friend) => friend.status === 'accepted' && !memberData.some((member) => member.user_id === friend.other_user_id && member.active)))
+        setHistory(historyData)
         setGroupExpenses(expenseData)
         setGroupSettlements(settlementData)
       } catch (reason) {
@@ -819,14 +824,17 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
     } finally { setBusy(false) }
   }
 
-  async function removeExpense(expense: ExpenseRecord) {
-    if (!window.confirm(`Excluir “${expense.description}”?`)) return
-    try {
-      await deleteExpense(client, expense.id)
-      setGroupExpenses((current) => current.filter((item) => item.id !== expense.id))
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível excluir a despesa.')
-    }
+  async function saveHistory(ids: string[]) {
+    if (review === undefined) return
+    await recordHistory(client, groupId, review, ids)
+    const [expenses, payments, entries] = await Promise.all([
+      listGroupExpenses(client, groupId), listGroupSettlements(client, groupId), listHistory(client, groupId),
+    ])
+    setGroupExpenses(expenses)
+    setGroupSettlements(payments)
+    setHistory(entries)
+    setReview(undefined)
+    setSettlementNotice('Histórico atualizado. Confira os novos saldos.')
   }
 
   async function archiveGroup() {
@@ -859,7 +867,7 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
   if (error && !group) return <section className="page-wrap"><button className="back-link" onClick={onBack}>← Voltar aos grupos</button><p className="auth-error" role="alert">{error}</p></section>
   if (!group) return null
 
-  const canDeleteGroup = (isAdmin || group.created_by === userId) && groupExpenses.length === 0 && groupSettlements.length === 0
+  const canDeleteGroup = (isAdmin || group.created_by === userId) && groupExpenses.length === 0 && groupSettlements.length === 0 && !history?.length
   const memberLabel = (userId: string) => {
     const member = members.find((item) => item.user_id === userId)
     return member?.username ? `@${member.username}` : member?.display_name || 'Sem identificador'
@@ -903,7 +911,7 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
       <div className="expense-name">{isAdmin ? <button className="expense-title-button" onClick={() => onEditExpense(expense)}>{expense.description}</button> : <strong>{expense.description}</strong>}<small>{memberLink(expense.paid_by)} pagou · {categoryLabels[expense.category]} · {expense.installments.length}x · {schedule}</small></div>
       <span className="expense-personal-position">{personalNet === null ? <small>Sem parte individual</small> : personalNet > 0 ? <strong className="balance-positive">A receber {formatBrlCents(personalNet)}</strong> : personalNet < 0 ? <strong className="balance-negative">A pagar {formatBrlCents(Math.abs(personalNet))}</strong> : <strong className="expense-settled">Parte individual quitada</strong>}<small>Total da despesa · {formatBrlCents(expense.amount_cents)}</small></span>
       {expense.rounding_remainder_cents > 0 && <small>Ajuste {formatBrlCents(expense.rounding_remainder_cents)} fica com quem pagou</small>}
-      {isAdmin && <><button className="expense-edit" aria-label={`Editar ${expense.description}`} onClick={() => onEditExpense(expense)}>Editar</button><button className="expense-delete" aria-label={`Excluir ${expense.description}`} onClick={() => void removeExpense(expense)}>×</button></>}
+      {isAdmin && <><button className="expense-edit" aria-label={`Editar ${expense.description}`} onClick={() => onEditExpense(expense)}>Editar</button><button className="expense-delete" aria-label={`Excluir ${expense.description}`} disabled={busy || !history} onClick={() => setReview(expense)}>×</button></>}
     </div>
   }
   return <section className="page-wrap" aria-busy={busy}><button className="back-link" onClick={onBack}>← Voltar aos grupos</button><div className="detail-hero" style={group.cover_url ? { backgroundImage: `linear-gradient(90deg,rgba(18,28,17,.78),rgba(18,28,17,.2)),url("${group.cover_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}><div><div className="eyebrow">{group.archived_at ? 'GRUPO ARQUIVADO' : 'GRUPO'} · CRIADO EM {new Date(group.created_at).toLocaleDateString('pt-BR')}</div>{editing ? <form className="group-edit-form" onSubmit={(event) => void saveDetails(event)}><label>Nome<input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required /></label><label>Descrição<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} rows={2} /></label><div className="group-image-fields"><GroupImageField label="Foto do ícone" file={iconFile} onChange={setIconFile} shape="icon" focus={iconFocus} onFocusChange={setIconFocus} /><GroupImageField label="Foto de capa" file={coverFile} onChange={setCoverFile} shape="cover" focus={coverFocus} onFocusChange={setCoverFocus} /></div><small>Ajuste o enquadramento na prévia antes de salvar. JPG, PNG ou WebP · até 5 MB por imagem.</small><div className="form-actions"><button type="button" className="button button-light" onClick={() => { setName(group.name); setDescription(group.description ?? ''); setIconFile(null); setCoverFile(null); setEditing(false) }}>Cancelar</button><button className="button button-dark" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button></div></form> : <><div className="group-hero-title">{group.icon_url && <img className="group-icon-large" src={group.icon_url} alt="" />}<h1>{group.name}<span className="heading-dot">.</span></h1></div><p>{group.description || 'Organize as despesas com seus participantes.'}</p>{isAdmin && <button className="text-button" onClick={() => setEditing(true)}>Editar informações</button>}</>}<div className="detail-people"><span>{members.length} {members.length === 1 ? 'participante' : 'participantes'} · Seu papel: {isAdmin ? 'admin' : 'membro'}</span></div><div className="heading-actions">{isAdmin && <button className="button button-light" aria-pressed={adminView} onClick={() => setAdminView((value) => !value)}>{adminView ? 'Visão comum' : 'Visão de admin'}</button>}<button className="button button-light" onClick={() => void archiveGroup()} disabled={busy}>{group.archived_at ? 'Restaurar grupo' : 'Arquivar grupo'}</button>{canDeleteGroup && <button className="button button-light" onClick={() => void permanentlyDeleteGroup()} disabled={busy}>Excluir grupo</button>}</div>{groupExpenses.length > 0 && <small>Grupos com despesas podem ser arquivados; o histórico não pode ser apagado.</small>}</div>{!group.cover_url && <div className="detail-illustration">✳</div>}</div>{error && <p className="auth-error" role="alert">{error}</p>}
@@ -916,6 +924,13 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
       {settlementFormOpen && <form className="settlement-form" onSubmit={(event) => void saveSettlement(event)}><p>Registre um pagamento feito ou combinado por você. Acertos pendentes ficam no histórico e só alteram os saldos depois de confirmados.</p><div className="settlement-form-fields"><label>Quem recebeu?<select required value={settlementRecipient} onChange={(event) => updateSettlementRecipient(event.target.value)}><option value="">Escolha uma pessoa</option>{members.filter((member) => member.user_id !== userId).map((member) => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)}{member.active ? '' : ' · sem acesso'}</option>)}</select></label><label>Valor<div className="money-input"><span>R$</span><input required type="text" inputMode="decimal" placeholder="0,00" value={settlementAmount} onChange={(event) => setSettlementAmount(formatBrlInput(event.target.value))} /></div></label><label>Forma de pagamento<select value={settlementMethod} onChange={(event) => setSettlementMethod(event.target.value as Exclude<SettlementPaymentMethod, 'splitwise'>)}><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência bancária</option><option value="cartao">Cartão</option><option value="outro">Outro</option></select></label><label>Status<select value={settlementStatus} onChange={(event) => setSettlementStatus(event.target.value as 'paid' | 'pending')}><option value="paid">Pago</option><option value="pending">Pendente</option></select></label><label>{settlementStatus === 'paid' ? 'Data do pagamento' : 'Data prevista'}<input required type="date" value={settlementDate} onChange={(event) => setSettlementDate(event.target.value)} /></label></div><div className="form-actions"><button type="button" className="button button-light" disabled={busy} onClick={() => setSettlementFormOpen(false)}>Cancelar</button><button type="submit" className="button button-dark" disabled={busy || !settlementRecipient || !settlementAmount.trim()}>{busy ? 'Registrando…' : settlementStatus === 'paid' ? 'Registrar pagamento' : 'Registrar como pendente'}</button></div></form>}
       {settlementNotice && <p className="auth-message" role="status">{settlementNotice}</p>}
     </div></details>
+    {history === null && isAdmin && <p>Histórico indisponível. Exclusões e reembolsos estão desativados.</p>}
+    {history && isAdmin && groupSettlements.some(s => s.status === 'paid') &&
+      <button className="button button-light" disabled={busy} onClick={() => setReview(null)}>Registrar reembolsos</button>}
+    {history && review !== undefined && isAdmin &&
+      <HistoryReview expense={review} expenses={groupExpenses} settlements={groupSettlements}
+        members={members.map(m => m.user_id)} label={memberLabel} cancel={() => setReview(undefined)} save={saveHistory}/>}
+    {history && <HistoryList entries={history} label={memberLabel}/>}
     {groupSettlements.length > 0 && <details className="settlement-panel settlement-history"><summary><span><strong>Histórico de acertos</strong><small>{groupSettlements.filter((item) => item.status === 'pending').length} pendentes · {groupSettlements.filter((item) => item.status === 'paid').length} pagos</small></span><span className="settlement-chevron" aria-hidden="true">⌄</span></summary><div className="settlement-list">{groupSettlements.map((item) => { const paidByUser = item.paid_by === userId; const receivedByUser = item.received_by === userId; const pending = item.status === 'pending'; const canConfirm = pending && (paidByUser || isAdmin); return <div id={`notification-record-${item.id}`} className={`balance-row settlement-row${pending ? ' settlement-pending' : paidByUser ? ' settlement-paid' : receivedByUser ? ' settlement-received' : ''}`} key={item.id}><span><strong>{paidByUser ? <>Você {pending ? 'combinou pagar' : 'pagou'} para {memberLink(item.received_by)}</> : receivedByUser ? <>{memberLink(item.paid_by)} {pending ? 'combinou pagar para você' : 'pagou para você'}</> : <>{memberLink(item.paid_by)} {pending ? 'combinou pagar para' : 'pagou para'} {memberLink(item.received_by)}</>}<em className={`settlement-status settlement-status-${item.status}`}>{pending ? 'Pendente' : 'Pago'}</em></strong><small>{item.description} · {settlementPaymentLabels[item.payment_method] ?? 'Forma não informada'} · {pending ? 'Previsto para' : 'Pago em'} {new Date(`${item.settlement_date}T12:00:00`).toLocaleDateString('pt-BR')}</small></span><strong>{formatBrlCents(item.amount_cents)}</strong>{canConfirm && <button className="button button-light settlement-confirm" disabled={busy} onClick={() => void confirmSettlementPaid(item)} aria-label={`Confirmar pagamento de ${formatBrlCents(item.amount_cents)} para ${memberLabel(item.received_by)}`}>Confirmar pagamento</button>}</div> })}</div><small>Somente acertos pagos reduzem os saldos. Despesas e acertos ficam separados nos relatórios; pendentes permanecem como previsão.</small></details>}
     <details className="group-collapsible report-collapsible" open><summary><span><strong>Relatórios e gráficos</strong><small>Despesas por categoria, período e tendência</small></span><span className="settlement-chevron" aria-hidden="true">⌄</span></summary><div className="report-section-content">
       <div className="chart-switch" role="group" aria-label="Tipo de gráfico"><button aria-pressed={chartType === 'bars'} className={chartType === 'bars' ? 'selected' : ''} onClick={() => setChartType('bars')}>Barras</button><button aria-pressed={chartType === 'donut'} className={chartType === 'donut' ? 'selected' : ''} onClick={() => setChartType('donut')}>Rosca</button><button aria-pressed={chartType === 'trend'} className={chartType === 'trend' ? 'selected' : ''} onClick={() => setChartType('trend')}>Tendência</button></div>

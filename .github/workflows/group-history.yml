@@ -1,0 +1,42 @@
+name: Group history checks
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/*group-history*'
+      - 'supabase/migrations/**'
+      - '.github/workflows/group-history.yml'
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: history_ci
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/group-history.test.mjs
+      - name: Test group history and RLS
+        env:
+          PGPASSWORD: local-test-only
+          PGDATABASE: history_ci
+          PGUSER: postgres
+          PGHOST: localhost
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/group-history-fixture.sql
+          for file in supabase/migrations/202610{07,08,23,240011}*.sql; do
+            case "$file" in *00500_fotos*) continue ;; esac
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql -v ON_ERROR_STOP=1 -c 'insert into public.profiles(id) select id from auth.users'
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230222952_group_history.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/test-group-history.sql

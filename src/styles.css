@@ -231,3 +231,20 @@ button:disabled{cursor:not-allowed;opacity:.62}
 .profile-friendship-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .profile-friendship .button{min-height:42px;white-space:normal}
 @media(max-width:700px){.profile-friendship-actions .button{flex:1 1 180px}}
+
+.history-review {
+  background: Canvas;
+  color: CanvasText;
+  width: min(94vw, 36rem);
+  max-height: 88dvh;
+  border: 0;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+  margin: auto;
+}
+.history-review::backdrop { background: rgb(0 0 0 / .6); }
+.history-review fieldset { max-height: 32dvh; overflow: auto; min-width: 0; }
+.history-review label { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; cursor: pointer; }
+.history-review input[type=checkbox] { width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+.history-review small { display: block; }

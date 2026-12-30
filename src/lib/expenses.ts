@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export type ExpenseCategory = 'hospedagem' | 'alimentacao' | 'transporte' | 'corrida' | 'atividades' | 'outros' | 'aluguel' | 'luz' | 'agua' | 'iptu' | 'internet' | 'viagens' | 'streaming' | 'fitness' | 'fatura_cartao' | 'acerto_outros_grupos' | 'transporte_gasolina' | 'transporte_aluguel_veiculo' | 'transporte_onibus' | 'transporte_aviao' | 'transporte_corrida_app' | 'transporte_pedagio' | 'transporte_multas' | 'transporte_ipva' | 'transporte_manutencao'
+export type ExpenseCategory = 'hospedagem' | 'alimentacao' | 'transporte' | 'corrida' | 'atividades' | 'outros' | 'aluguel' | 'luz' | 'agua' | 'gas_cozinha' | 'iptu' | 'internet' | 'viagens' | 'streaming' | 'fitness' | 'fatura_cartao' | 'acerto_outros_grupos' | 'transporte_gasolina' | 'transporte_aluguel_veiculo' | 'transporte_onibus' | 'transporte_aviao' | 'transporte_corrida_app' | 'transporte_pedagio' | 'transporte_multas' | 'transporte_ipva' | 'transporte_manutencao'
 export type SplitMode = 'equal' | 'percentage' | 'custom'
 export type ExpenseShare = { user_id: string; amount_cents: number; percentage?: number | null }
 export type ExpenseInstallment = {
@@ -69,6 +69,7 @@ export function suggestExpenseCategory(title: string): ExpenseCategory | null {
     ['internet', /\b(internet|wifi|wi fi|banda larga|provedor)\b/],
     ['agua', /\b(conta de agua|agua|saneamento|esgoto)\b/],
     ['luz', /\b(conta de luz|energia eletrica|eletricidade|conta de energia)\b/],
+    ['gas_cozinha', /\b(gas (de cozinha|encanado|canalizado|residencial)|botijao( de gas)?|glp)\b/],
     ['iptu', /\biptu\b/],
     ['aluguel', /\b(aluguel|locacao)\b(?=.*\b(apartamento|casa|imovel|moradia|residencial)\b)/],
     ['aluguel', /\b(aluguel|locacao)\b(?!.*\b(carro|veiculo|auto|van)\b)/],
@@ -90,7 +91,7 @@ export function suggestExpenseCategory(title: string): ExpenseCategory | null {
     ['acerto_outros_grupos', /\b(acerto|reembolso|pagamento)\b.*\b(outro grupo|outros grupos|grupo [a-z0-9]+)\b|\b(outro grupo|outros grupos)\b.*\b(acerto|reembolso|pagamento)\b/],
     ['corrida', /\b(corrida de rua|prova de corrida|maratona|meia maratona|inscricao corrida|corrida beneficente)\b/],
     ['atividades', /\b(ingresso|cinema|teatro|museu|passeio|parque de diversoes|show|atividade|lazer|boliche|evento)\b/],
-    ['transporte', /\b(estacionamento|deslocamento|transporte publico|transporte escolar)\b/],
+    ['transporte', /\b(gnv|gas natural veicular|estacionamento|deslocamento|transporte publico|transporte escolar)\b/],
     ['alimentacao', /\b(alimentacao|grocery|food)\b/],
     ['outros', /\b(outros|diversos|despesa sem categoria)\b/],
   ]

@@ -17,6 +17,12 @@ const examples = [
   ['conta de água', 'agua'],
   ['conta de luz', 'luz'],
   ['aluguel do apartamento', 'aluguel'],
+  ['Gás de cozinha', 'gas_cozinha'],
+  ['GAS DE COZINHA', 'gas_cozinha'],
+  ['Botijão de gás 13 kg', 'gas_cozinha'],
+  ['Gás encanado', 'gas_cozinha'],
+  ['GLP', 'gas_cozinha'],
+  ['GNV', 'transporte'],
   ['IPTU da casa', 'iptu'],
   ['pacote de viagem', 'viagens'],
   ['mensalidade Netflix', 'streaming'],
@@ -39,7 +45,7 @@ for (const [description, expected] of examples) {
 }
 
 for (const ambiguous of [
-  'compra', 'conta', 'cartão', 'corrida', 'transporte', 'acerto',
+  'gás', 'gasolina e gás de cozinha', 'compra', 'conta', 'cartão', 'corrida', 'transporte', 'acerto',
   'hotel e passagem aérea', 'almoço depois do cinema', 'Netflix e internet',
 ]) {
   assert.equal(suggestExpenseCategory(ambiguous), null, ambiguous)
@@ -47,4 +53,4 @@ for (const ambiguous of [
 
 assert.equal(suggestExpenseCategory('ALMOÇO no RESTAURANTE'), 'alimentacao')
 assert.equal(suggestExpenseCategory('Cafe da manha'), 'alimentacao')
-console.log(`Validada sugestão para ${examples.length} categorias e 9 descrições ambíguas.`)
+console.log(`Validada sugestão para ${examples.length} exemplos e 11 descrições ambíguas.`)

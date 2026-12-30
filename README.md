@@ -86,8 +86,8 @@ A entrega de Push depende do navegador, da conexão e das configurações do sis
 
 Os valores são tratados em **centavos**, com regras de arredondamento para manter os rateios consistentes.
 
-- O saldo do mês considera despesas da competência que continuam devidas no saldo geral.
-- Parcelas afetam o saldo mensal no mês de vencimento de cada parcela.
+- O saldo em aberto do mês mostra quem deve e quem recebe após a compensação das obrigações mais antigas. O total conta apenas o lado devedor. Veja [exemplos e limites](docs/saldos-mensais.md).
+- O vencimento define a competência original da parcela. Quando uma compensação indireta combina meses, o saldo em aberto fica no mais recente dos dois.
 - Acertos pagos ajustam o saldo de todo o período; acertos pendentes não alteram saldos.
 - O formulário de acerto sugere o valor para quitar a dívida e permite pagamentos parciais.
 - No histórico importado do Splitwise, despesas e pagamentos permanecem em registros separados.

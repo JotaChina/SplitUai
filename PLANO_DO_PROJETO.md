@@ -249,6 +249,8 @@ Na revisão inicial, as funções auxiliares `is_current_user_group_member`, `is
 
 ## Andamento atual
 
+- **30/12/2026 · Integridade financeira 1/6** — FIFO e reconciliação mensal por competência. Conferir build e publicação nas Actions do PR e da main. Ver [roadmap](docs/roadmap-integridade-financeira.md).
+
 - **Release da Etapa 11 (2026-10-24):** workflow Pages `40095943551`, commit `6880da0d98de82f5dc7904887014123362dd9fbc`, build e deploy concluídos; a URL respondeu HTTP 200 e o bundle público contém CSV, recorrência e acertos pendentes/pagos. O histórico remoto confirmou 001–011. A 010 já estava aplicada na primeira consulta desta publicação, sem registro de quando foi aplicada.
 - **Publicação histórica:** o release `a026e8f` (workflow `40030430010`) concluiu build e deploy em 2026-10-23; a URL respondeu HTTP 200. As verificações de 2026-10-24 e o ponto de rollback da Etapa 11 estão descritos abaixo.
 - **Projeto alvo (confirmado em 2026-10-23):** `yzxeyqutmvjmrglmpcbb`, SplitUai, São Paulo (`sa-east-1`). GitHub `JotaChina/SplitUai`, produção em `main`; o push publicado aplicou somente migrations já presentes no histórico remoto. O projeto Virginia `ipbnqofmggytdkgmadtc` permanece intocado.

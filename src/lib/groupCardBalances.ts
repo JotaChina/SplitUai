@@ -7,7 +7,9 @@ export type GroupCardResult = { status: 'ready'; summary: GroupCardSummary } | {
 
 // Sum the debtor side only. Receivables represent the same money.
 export function totalOutstandingCents(balances: GroupBalance[]): number {
-  return balances.reduce((total, row) => total + Math.max(0, -row.balance_cents), 0)
+  const total = balances.reduce((sum, row) => row.balance_cents < 0 ? sum - BigInt(row.balance_cents) : sum, 0n)
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Total fora do limite seguro em centavos.')
+  return Number(total)
 }
 
 export function summarizeGroupBalances(balances: GroupBalance[], userId: string): GroupCardSummary {

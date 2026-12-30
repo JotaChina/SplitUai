@@ -1,0 +1,27 @@
+name: Group card balance checks
+on:
+  pull_request:
+    paths:
+      - 'src/components/GroupCardBalance.tsx'
+      - 'src/components/groupCardBalance.css'
+      - 'src/lib/groupCardBalances.ts'
+      - 'src/lib/expenses.ts'
+      - 'src/lib/groups.ts'
+      - 'src/App.tsx'
+      - 'scripts/group-card-balances.test.mjs'
+      - '.github/workflows/group-card-balances-check.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/group-card-balances.test.mjs
+      - run: npm run test:notifications
+      - run: npm run build

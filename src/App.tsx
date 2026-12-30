@@ -61,6 +61,8 @@ import { parseSplitwiseCsv, type SplitwiseCsvPreview } from './lib/splitwiseCsv'
 import { listMyFriendships, manageFriendship, searchFriendByUsername, type FriendSearchResult, type FriendshipView } from './lib/friendships'
 import { DirectCharges } from './components/DirectCharges'
 import { ProfileFriendshipActions } from './components/ProfileFriendshipActions'
+import { GroupCardBalance, useGroupCardBalances } from './components/GroupCardBalance'
+import { totalOutstandingCents } from './lib/groupCardBalances'
 
 type Page = 'groups' | 'group' | 'new-group' | 'expense' | 'account' | 'invitations' | 'profile' | 'friends' | 'notifications' | 'charges'
 type InstallPromptEvent = Event & {
@@ -450,10 +452,10 @@ function App() {
         {inbox.error && <p className="auth-error" role="status">{inbox.error}</p>}
       <header className="topbar"><a className="mobile-brand" href="#inicio" onClick={(event) => { event.preventDefault(); setPage('groups') }} aria-label="SplitUai — início"><img className="brand-logo" src={brandLogoUrl} alt="" /><span className="brand-name">Split<span>Uai</span></span></a><div className="breadcrumb"><strong>{page === 'account' ? 'Minha conta' : page === 'expense' ? 'Nova despesa' : page === 'profile' ? 'Perfil' : page === 'charges' ? 'Entre amigos' : page === 'friends' ? 'Amizades' : page === 'invitations' ? 'Convites recebidos' : page === 'notifications' ? 'Avisos' : page === 'group' ? groups.find((group) => group.id === selectedGroupId)?.name ?? 'Grupo' : page === 'new-group' ? 'Novo grupo' : 'Meus grupos'}</strong></div><div className="topbar-account">{installPrompt && <button className="install-app-button" type="button" onClick={() => void installApp()}>Instalar app</button>}<button className="sign-out-button" onClick={() => void signOut()} disabled={authBusy}>Sair</button></div></header>
 
-        {page === 'groups' && <Groups groups={groups} loading={groupsLoading} error={groupsError} onRefresh={() => void refreshGroups()} onOpen={(id) => { setSelectedGroupId(id); setPage('group') }} onCreate={() => setPage('new-group')} />}
+        {page === 'groups' && <Groups key={session.user.id} userId={session.user.id} groups={groups} loading={groupsLoading} error={groupsError} onRefresh={() => void refreshGroups()} onOpen={(id) => { setSelectedGroupId(id); setPage('group') }} onCreate={() => setPage('new-group')} />}
         {page === 'new-group' && <NewGroup onBack={() => setPage('groups')} onCreate={saveNewGroup} />}
         {page === 'group' && selectedGroupId && supabase && <Group key={selectedGroupId} client={supabase} groupId={selectedGroupId} targetRecordId={targetNotificationRecordId} userId={session.user.id} onBack={() => { void refreshGroups(); setPage('groups') }} onAddExpense={() => { setEditingExpense(null); setPage('expense') }} onEditExpense={(expense) => { setEditingExpense(expense); setPage('expense') }} onOpenProfile={(id) => { setProfileReturnPage(page); setProfileUserId(id); setPage('profile') }} />}
-        {page === 'group' && !selectedGroupId && <Groups groups={groups} loading={groupsLoading} error={groupsError} onRefresh={() => void refreshGroups()} onOpen={(id) => { setSelectedGroupId(id); setPage('group') }} onCreate={() => setPage('new-group')} />}
+        {page === 'group' && !selectedGroupId && <Groups key={session.user.id} userId={session.user.id} groups={groups} loading={groupsLoading} error={groupsError} onRefresh={() => void refreshGroups()} onOpen={(id) => { setSelectedGroupId(id); setPage('group') }} onCreate={() => setPage('new-group')} />}
         {page === 'expense' && selectedGroupId && supabase && <Expense client={supabase} groupId={selectedGroupId} groupName={groups.find((group) => group.id === selectedGroupId)?.name ?? 'Grupo'} userId={session.user.id} expense={editingExpense} onBack={() => { setEditingExpense(null); setPage('group') }} onSaved={() => { setEditingExpense(null); setPage('group') }} />}
         {page === 'account' && supabase && <Account client={supabase} email={session.user.email ?? ''} userId={session.user.id} onProfileChange={setAccountProfile} onSignOut={signOut} busy={authBusy} colorTheme={colorTheme} onColorThemeChange={setColorTheme} darkMode={darkMode} onDarkModeChange={setDarkMode} />}
         {page === 'profile' && supabase && profileUserId && <UserProfile key={`${session.user.id}:${profileUserId}`} client={supabase} userId={profileUserId} viewerId={session.user.id} onCharge={() => { setChargeFriendId(profileUserId); setChargeTargetId(null); setPage('charges') }} onBack={() => setPage(profileReturnPage)} onOpenGroup={(id) => { setSelectedGroupId(id); setPage('group') }} />}
@@ -466,7 +468,8 @@ function App() {
   )
 }
 
-function Groups({ groups, loading, error, onRefresh, onOpen, onCreate }: {
+function Groups({ userId, groups, loading, error, onRefresh, onOpen, onCreate }: {
+  userId: string
   groups: GroupRecord[]
   loading: boolean
   error: string | null
@@ -476,13 +479,14 @@ function Groups({ groups, loading, error, onRefresh, onOpen, onCreate }: {
 }) {
   const [showArchived, setShowArchived] = useState(false)
   const visibleGroups = groups.filter((group) => Boolean(group.archived_at) === showArchived)
+  const cardBalances = useGroupCardBalances(supabase, userId, groups, showArchived, loading)
   return <section className="page-wrap" aria-busy={loading}>
     <div className="eyebrow">SEU ESPAÇO COMPARTILHADO</div>
     <div className="page-heading"><div><h1>Seus grupos<span className="heading-dot">.</span></h1><p>Grupos dos quais sua conta participa.</p></div><div className="heading-actions"><button className="button button-light" onClick={onRefresh} disabled={loading}>Atualizar</button><button className="button button-dark" onClick={onCreate}><span>＋</span> Novo grupo</button></div></div>
     {error && <p className="auth-error" role="alert">{error}</p>}
     <div className="section-title"><div><h2>{showArchived ? 'Grupos arquivados' : 'Grupos ativos'}</h2><p role="status" aria-live="polite">{loading ? 'Carregando grupos…' : `${visibleGroups.length} ${visibleGroups.length === 1 ? 'grupo' : 'grupos'}`}</p></div><div className="heading-actions"><button className="button button-light" onClick={() => setShowArchived(false)} aria-pressed={!showArchived}>Ativos ({groups.filter((group) => !group.archived_at).length})</button><button className="button button-light" onClick={() => setShowArchived(true)} aria-pressed={showArchived}>Arquivados ({groups.filter((group) => group.archived_at).length})</button></div></div>
     <div className="group-grid">
-      {visibleGroups.map((group, index) => <button className="group-card" key={group.id} onClick={() => onOpen(group.id)}><div className={`group-cover ${index % 2 === 0 ? 'cover-coast' : 'cover-dinner'} ${group.cover_url ? 'has-custom-cover' : ''}`} style={group.cover_url ? { backgroundImage: `linear-gradient(0deg,rgba(20,30,22,.55),transparent 65%),url("${group.cover_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}><span className="cover-tag">{group.archived_at ? 'ARQUIVADO' : 'GRUPO'}</span>{group.icon_url ? <img className="group-card-icon" src={group.icon_url} alt="" /> : <span className="cover-emoji">{index % 2 === 0 ? '✳' : '◌'}</span>}<div className="cover-caption">CRIADO EM {new Date(group.created_at).toLocaleDateString('pt-BR')}</div></div><div className="group-card-body"><div className="group-title-line"><h3>{group.name}</h3><span className="arrow-circle">↗</span></div><p>{group.description || 'Organize as despesas com seus participantes.'}</p><div className="group-meta"><span>{group.created_by ? 'Grupo compartilhado' : 'Grupo'}</span><span className="meta-divider" /><span>{group.archived_at ? 'Arquivado' : 'Despesas compartilhadas'}</span></div></div></button>)}
+      {visibleGroups.map((group, index) => <button className="group-card" key={group.id} onClick={() => onOpen(group.id)}><div className={`group-cover ${index % 2 === 0 ? 'cover-coast' : 'cover-dinner'} ${group.cover_url ? 'has-custom-cover' : ''}`} style={group.cover_url ? { backgroundImage: `linear-gradient(0deg,rgba(20,30,22,.55),transparent 65%),url("${group.cover_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}><span className="cover-tag">{group.archived_at ? 'ARQUIVADO' : 'GRUPO'}</span>{group.icon_url ? <img className="group-card-icon" src={group.icon_url} alt="" /> : <span className="cover-emoji">{index % 2 === 0 ? '✳' : '◌'}</span>}<div className="cover-caption">CRIADO EM {new Date(group.created_at).toLocaleDateString('pt-BR')}</div></div><div className="group-card-body"><div className="group-title-line"><h3>{group.name}</h3><span className="arrow-circle">↗</span></div><p>{group.description || 'Organize as despesas com seus participantes.'}</p><GroupCardBalance result={cardBalances.get(group.id)} /></div></button>)}
       {!loading && visibleGroups.length === 0 && <div className="empty-state"><strong>{showArchived ? 'Nenhum grupo arquivado.' : 'Você ainda não participa de um grupo ativo.'}</strong><p>{showArchived ? 'Grupos arquivados continuam disponíveis para consulta.' : 'Crie o primeiro para começar a organizar os participantes.'}</p>{!showArchived && <button className="button button-dark" onClick={onCreate}><span>＋</span> Criar grupo</button>}</div>}
     </div>
     <footer className="page-footer"><span>Feito pra dividir a vida. <b>♡</b></span><span>SplitUai <i>·</i> 2026</span></footer>
@@ -572,7 +576,7 @@ function Group({ client, groupId, targetRecordId, userId, onBack, onAddExpense, 
   })
   const settlements = suggestSettlements(allBalances)
   const monthDebtTotal = Math.abs(monthBalances.filter((row) => row.balance_cents < 0).reduce((sum, row) => sum + row.balance_cents, 0))
-  const allTimeDebtTotal = Math.abs(allBalances.filter((row) => row.balance_cents < 0).reduce((sum, row) => sum + row.balance_cents, 0))
+  const allTimeDebtTotal = totalOutstandingCents(allBalances)
   const allTimeDebtors = allBalances.filter((row) => row.balance_cents < 0)
   const hasOutstandingDebt = allTimeDebtors.length > 0
   const currentUserBalanceOutsideMonth = (allBalances.find((row) => row.user_id === userId)?.balance_cents ?? 0)

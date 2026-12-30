@@ -1,0 +1,39 @@
+.group-card-balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  border-top: 1px solid #e5e8df;
+  padding-top: 10px;
+  min-height: 53px;
+}
+.group-card-balances > div { min-width: 0; }
+.group-card-balances > div + div { padding-left: 12px; border-left: 1px solid #e5e8df; }
+.group-card-balances span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #656c60;
+}
+.group-card-balances strong {
+  display: block;
+  margin-top: 3px;
+  font: 700 16px/1.3 Manrope, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.group-card-balances-status {
+  display: flex;
+  align-items: center;
+  color: #656c60;
+  font-size: 11px;
+  line-height: 1.4;
+}
+:root[data-mode='dark'] .group-card-balances,
+:root[data-mode='dark'] .group-card-balances > div + div { border-color: #41483e; }
+:root[data-mode='dark'] .group-card-balances span,
+:root[data-mode='dark'] .group-card-balances-status { color: #bec5b7; }
+@media (max-width: 380px) {
+  .group-card-balances { gap: 8px; }
+  .group-card-balances > div + div { padding-left: 8px; }
+  .group-card-balances strong { font-size: 14px; }
+}

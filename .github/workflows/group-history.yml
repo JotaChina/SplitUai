@@ -38,5 +38,5 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
           psql -v ON_ERROR_STOP=1 -c 'insert into public.profiles(id) select id from auth.users'
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230000100_group_history.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230222952_group_history.sql
           psql -v ON_ERROR_STOP=1 -f scripts/test-group-history.sql

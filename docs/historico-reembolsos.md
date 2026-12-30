@@ -12,9 +12,11 @@ O pagamento permanece intacto. A política restritiva o retira das leituras aute
 
 ## Validação e publicação
 
-1. Em Supabase descartável com três perfis sintéticos e push externo desligado, aplicar migrations até 20261230000100 e executar scripts/test-group-history.sql com parada em erro. Validar em duas sessões o mesmo lote simultâneo e conferir uma linha de histórico por acerto. Repetir com lote inválido, grupo diferente, cliente anterior, recorrências e reimportação de CSV.
+1. Em Supabase descartável com três perfis sintéticos e push externo desligado, aplicar migrations até 20261230222952 e executar scripts/test-group-history.sql com parada em erro. Validar em duas sessões o mesmo lote simultâneo e conferir uma linha de histórico por acerto. Repetir com lote inválido, grupo diferente, cliente anterior, recorrências e reimportação de CSV.
 2. Rodar node scripts/group-history.test.mjs, npm run test:notifications, npm run build e git diff --check. Conferir diálogo em celular e desktop.
 3. Antes de publicar, verificar versões do banco, permissões e backup. Com autorização específica, publicar banco antes da interface. Confirmar políticas, trigger e acesso com sessões distintas. Registrar execução, commit e resultado. Integrar por PR após autorização de deploy pois main dispara Pages.
 4. Se necessário, desativar a nova RPC pelo rollback operacional e voltar a interface. Manter trigger, histórico, política restritiva e filtros. Retirar a política reativaria dívidas. Reabilitar somente após revisão com grant execute para authenticated na mesma assinatura. Não apagar histórico para corrigir seleções equivocadas.
 
-Estado local. Banco e publicação pendentes de validação e autorização.
+## Registro de produção de 30/12/2026
+
+A migração group_history foi aplicada pelo Supabase com versão 20261230222952 após validação do PR #7 (Actions 52844045319 e 52844045329). O arquivo SQL foi renomeado para coincidir com essa versão. Não reaplicar. RLS e trigger ativos, escrita direta negada ao papel authenticated e execução da RPC negada a anon. A conferência da primeira operação confirmou os registros originais preservados, cópias exatas no histórico e saldos reconciliados. Nenhum lançamento de teste em produção. Para confirmar a versão do frontend, consultar o deploy de Pages do merge do PR #7.

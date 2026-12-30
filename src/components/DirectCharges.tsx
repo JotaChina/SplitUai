@@ -3,7 +3,7 @@ import { calculateDirectSplit, createDetailedDirectCharge, personalDirectSpendin
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { listMyFriendships, type FriendshipView } from '../lib/friendships'
-import { formatBrlCents, parseBrlCents } from '../lib/expenses'
+import { formatBrlCents, parseBrlCents, suggestExpenseCategory } from '../lib/expenses'
 import { availableChargeActions, chargeActionLabels, chargeError, chargeStatusLabels, listDirectCharges, manageDirectCharge, receiptUrl, uploadChargeReceipt, type ChargeAction, type ChargeEvent, type DirectCharge } from '../lib/directCharges'
 import './directCharges.css'
 
@@ -24,7 +24,8 @@ export function DirectCharges({ client, userId, initialFriendId, targetId, onOpe
   const [amount, setAmount] = useState('')
   const [mode, setMode] = useState<DirectSplitMode>('charge')
   const [splitValue, setSplitValue] = useState('')
-  const [category, setCategory] = useState('outros')
+  const [chosenCategory, setCategory] = useState<string | null>(null)
+  const category = chosenCategory ?? suggestExpenseCategory(description) ?? 'outros'
   const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}` }
   const [expenseDate, setExpenseDate] = useState(today)
   const [notes, setNotes] = useState('')
@@ -77,7 +78,7 @@ export function DirectCharges({ client, userId, initialFriendId, targetId, onOpe
     try {
       await createDetailedDirectCharge(client, { id: requestId.current, friendId, description, total: parseBrlCents(amount), mode, value: shareValue(), dueDate, category, expenseDate, notes })
       setNotice('Cobrança enviada. A outra pessoa poderá reconhecer ou contestar o valor.')
-      setDescription(''); setAmount(''); setDueDate(''); setNotes(''); setSplitValue(''); setCategory('outros'); setExpenseDate(today()); setShowForm(false); setFilter('receive'); requestId.current = crypto.randomUUID()
+      setDescription(''); setAmount(''); setDueDate(''); setNotes(''); setSplitValue(''); setCategory(null); setExpenseDate(today()); setShowForm(false); setFilter('receive'); requestId.current = crypto.randomUUID()
       await refresh()
     } catch (reason) { setError(chargeError(reason)) }
     finally { inFlight.current = false; setBusy(false) }
